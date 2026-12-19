@@ -101,6 +101,10 @@ public class PaymentServiceImpl implements PaymentService {
             Payment payment = paymentRepository.findByOrderId(order.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Payment not found for order: " + midtransOrderId));
 
+            if (payment.getStatus() == Payment.PaymentStatus.SETTLEMENT) {
+                return;
+            }
+
             switch (transactionStatus) {
                 case "settlement", "capture" -> {
                     payment.setStatus(Payment.PaymentStatus.SETTLEMENT);

@@ -2,6 +2,18 @@
 
 A production-ready RESTful API for an e-commerce platform built with **Spring Boot**, featuring JWT authentication, role-based access control, cart management, order processing, and **Midtrans** payment gateway integration.
 
+## Quick start
+
+Requires Docker and Docker Compose. Create a `.env` file with your JWT secret and Midtrans sandbox keys, then start the app:
+
+```bash
+cp .env.example .env
+# Set JWT_SECRET, MIDTRANS_SERVER_KEY, and MIDTRANS_CLIENT_KEY in .env
+docker-compose up --build
+```
+
+The API is available at `http://localhost:8080`. For local setup and configuration details, see [Getting Started](#-getting-started).
+
 ---
 
 ## 📌 Table of Contents
@@ -88,6 +100,7 @@ com.onlineshop
 - **DTO pattern** prevents exposing internal entity structure and avoids circular JSON serialization
 - **Optimistic Locking (`@Version`)** on `Product` entity handles concurrent checkout race conditions
 - **`priceAtPurchase`** stored in `OrderItem` to preserve historical pricing regardless of future product price changes
+- **`@EntityGraph`** loads cart/order items and their products with the parent query, avoiding N+1 selects when building cart and order responses
 
 ---
 
@@ -216,10 +229,11 @@ POST /api/auth/register
 {
   "name": "Budi Santoso",
   "email": "budi@mail.com",
-  "password": "budi123"
+  "password": "Budi123!"
 }
 ```
 > New users are always registered as `CUSTOMER`. Role cannot be set via request.
+> Passwords must be at least 8 characters and contain lowercase, uppercase, number, and special characters.
 
 **Response:**
 ```json
@@ -244,7 +258,7 @@ POST /api/auth/login
 ```json
 {
   "email": "budi@mail.com",
-  "password": "budi123"
+  "password": "Budi123!"
 }
 ```
 
@@ -474,16 +488,62 @@ Follow this sequence in Postman for complete flow testing:
 
 ## 🗃 Database ERD
 
-```
-users (1) ──────────── (N) products [created_by]
-users (1) ──────────── (1) carts
-users (1) ──────────── (N) orders
-carts (1) ──────────── (N) cart_items
-cart_items (N) ──────── (1) products
-orders (1) ──────────── (N) order_items
-orders (1) ──────────── (1) payments
-order_items (N) ──────── (1) products
-categories (1) ──────── (N) products
+```mermaid
+erDiagram
+    USERS ||--o{ PRODUCTS : creates
+    USERS ||--|| CARTS : owns
+    USERS ||--o{ ORDERS : places
+    CARTS ||--o{ CART_ITEMS : contains
+    PRODUCTS ||--o{ CART_ITEMS : added_as
+    ORDERS ||--o{ ORDER_ITEMS : contains
+    PRODUCTS ||--o{ ORDER_ITEMS : purchased_as
+    ORDERS ||--o| PAYMENTS : paid_by
+    CATEGORIES ||--o{ PRODUCTS : groups
+
+    USERS {
+        bigint id PK
+        string email UK
+        string role
+    }
+    CATEGORIES {
+        bigint id PK
+        string name UK
+    }
+    PRODUCTS {
+        bigint id PK
+        bigint category_id FK
+        bigint created_by FK
+        decimal price
+        int stock
+    }
+    CARTS {
+        bigint id PK
+        bigint user_id FK
+    }
+    CART_ITEMS {
+        bigint id PK
+        bigint cart_id FK
+        bigint product_id FK
+        int quantity
+    }
+    ORDERS {
+        bigint id PK
+        bigint user_id FK
+        decimal total_amount
+        string status
+    }
+    ORDER_ITEMS {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        decimal price_at_purchase
+        int quantity
+    }
+    PAYMENTS {
+        bigint id PK
+        bigint order_id FK
+        string status
+    }
 ```
 
 ---

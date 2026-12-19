@@ -61,7 +61,7 @@ public class CartServiceImpl implements CartService {
             cartItemRepository.save(newItem);
         }
 
-        return toResponse(cartRepository.findById(cart.getId()).orElseThrow());
+        return toResponse(cartRepository.findWithItemsById(cart.getId()).orElseThrow());
     }
 
     @Override
@@ -79,7 +79,7 @@ public class CartServiceImpl implements CartService {
         item.setQuantity(quantity);
         cartItemRepository.save(item);
 
-        return toResponse(cartRepository.findById(cart.getId()).orElseThrow());
+        return toResponse(cartRepository.findWithItemsById(cart.getId()).orElseThrow());
     }
 
     @Override
@@ -97,7 +97,7 @@ public class CartServiceImpl implements CartService {
         cart.getItems().remove(item);
         cartItemRepository.delete(item);
 
-        return toResponse(cartRepository.findById(cart.getId()).orElseThrow());
+        return toResponse(cartRepository.findWithItemsById(cart.getId()).orElseThrow());
     }
 
     private Cart getOrCreateCart(String userEmail) {

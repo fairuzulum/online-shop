@@ -31,6 +31,6 @@ public class OrderItem {
     @Column(nullable = false)
     private Integer quantity;
 
-    @Column(name = "price_at_purchase", nullable = false)
+    @Column(name = "price_at_purchase", nullable = false, precision = 19, scale = 2)
     private BigDecimal priceAtPurchase;
 }
