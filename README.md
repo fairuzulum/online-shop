@@ -27,6 +27,7 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 ## 📌 Table of Contents
 
 - [Features](#-features)
+- [Screenshots](#screenshots)
 - [Tech Stack](#-tech-stack)
 - [Architecture](#-architecture)
 - [Getting Started](#-getting-started)
@@ -66,6 +67,26 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - 🐳 **Docker Ready** — One-command setup with Docker Compose
 - 🧹 **Clean Architecture** — Layered architecture with Uncle Bob principles (Service interface + ServiceImpl separation)
 - 📋 **Global Exception Handling** — Consistent error response format across all endpoints
+
+---
+
+## Screenshots
+
+**Storefront**
+
+![Storefront — hero, catalog, and demo call-to-action](docs/screenshots/home.jpg)
+
+**Product detail**
+
+![Product detail](docs/screenshots/product.jpg)
+
+**Admin dashboard**
+
+![Admin dashboard](docs/screenshots/admin.jpg)
+
+**Mobile storefront**
+
+<img src="docs/screenshots/home-mobile.jpg" alt="Mobile storefront" width="320" />
 
 ---
 
