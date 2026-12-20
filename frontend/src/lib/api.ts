@@ -192,7 +192,12 @@ export const api = {
   },
   payment: {
     pay: (orderId: number) =>
-      request<string>(`/api/payment/${orderId}/pay`, { method: 'POST' }),
+      request<string>(
+        `/api/payment/${orderId}/pay?returnOrigin=${encodeURIComponent(window.location.origin)}`,
+        { method: 'POST' },
+      ),
+    simulate: (orderId: number) =>
+      request<string>(`/api/payment/${orderId}/simulate`, { method: 'POST' }),
     config: () =>
       request<PaymentConfig>('/api/payment/config', {}, { auth: false }),
   },

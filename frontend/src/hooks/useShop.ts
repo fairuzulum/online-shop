@@ -146,6 +146,20 @@ export function usePayOrder() {
   })
 }
 
+export function useSimulatePayment() {
+  const queryClient = useQueryClient()
+  const { push } = useToast()
+  return useMutation({
+    mutationFn: (orderId: number) => api.payment.simulate(orderId),
+    onSuccess: (_data, orderId) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.order(orderId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders })
+      push('Pembayaran berhasil disimulasikan. Status pesanan jadi PAID.')
+    },
+    onError: (error) => push(getErrorMessage(error), 'error'),
+  })
+}
+
 export function useAdminProductMutation() {
   const queryClient = useQueryClient()
   const { push } = useToast()

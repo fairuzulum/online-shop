@@ -1,7 +1,9 @@
-import { ArrowLeft, CreditCard, RefreshCw, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, CreditCard, RefreshCw, ShoppingBag, Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { LoadingPanel } from '../components/StateViews'
-import { useOrder, usePayOrder, usePaymentConfig } from '../hooks/useShop'
+import { Modal } from '../components/Modal'
+import { LoadingPanel, Spinner } from '../components/StateViews'
+import { useOrder, usePayOrder, usePaymentConfig, useSimulatePayment } from '../hooks/useShop'
 import { getErrorMessage } from '../lib/errors'
 import { ORDER_STATUS, formatDate, formatRupiah } from '../lib/format'
 
@@ -10,8 +12,11 @@ export function OrderDetailPage() {
   const id = Number(params.id)
   const paymentConfigQuery = usePaymentConfig()
   const paymentEnabled = paymentConfigQuery.data?.enabled === true
+  const demoMode = paymentConfigQuery.data?.demoMode === true
   const orderQuery = useOrder(id, paymentEnabled)
   const payOrder = usePayOrder()
+  const simulatePayment = useSimulatePayment()
+  const [simulateOpen, setSimulateOpen] = useState(false)
 
   if (orderQuery.isPending) {
     return (
@@ -42,6 +47,11 @@ export function OrderDetailPage() {
   const order = orderQuery.data
   const status = ORDER_STATUS[order.status]
   const canPay = order.status === 'PENDING'
+  const handleSimulate = () => {
+    simulatePayment.mutate(order.orderId, {
+      onSuccess: () => setSimulateOpen(false),
+    })
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-16">
@@ -129,24 +139,61 @@ export function OrderDetailPage() {
                 tersimpan dan bisa dibayar nanti.
               </p>
             </div>
-          ) : paymentEnabled ? (
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="max-w-lg">
-                <h2 className="font-display text-2xl">Lanjutkan pembayaran</h2>
-                <p className="mt-2 text-sm leading-relaxed text-paper/70">
-                  Kamu akan diarahkan ke halaman Midtrans Snap sandbox. Setelah
-                  pembayaran berhasil, status pesanan diperbarui lewat webhook.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => payOrder.mutate(order.orderId)}
-                disabled={payOrder.isPending}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-paper px-6 py-3.5 text-sm font-semibold text-ink transition hover:bg-sun disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <CreditCard className="size-4" aria-hidden="true" />
-                {payOrder.isPending ? 'Membuat transaksi…' : 'Bayar dengan Midtrans'}
-              </button>
+          ) : demoMode || paymentEnabled ? (
+            <div className="space-y-5">
+              {demoMode ? (
+                <div className="rounded-2xl border border-paper/15 bg-paper/10 p-5">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="size-4 text-sun" aria-hidden="true" />
+                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-sun">
+                      Mode demo
+                    </p>
+                  </div>
+                  <h2 className="mt-3 font-display text-2xl">Simulasikan pembayaran</h2>
+                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
+                    Tidak perlu masuk ke Midtrans. Klik tombol ini untuk menandai
+                    pesanan sudah dibayar — cocok untuk menguji alur checkout.
+                  </p>
+                  <ol className="mt-4 grid gap-2 text-xs text-paper/60 sm:grid-cols-3">
+                    <li>1. Klik tombol simulasi.</li>
+                    <li>2. Status pesanan jadi PAID.</li>
+                    <li>3. Tidak ada uang sungguhan.</li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={() => setSimulateOpen(true)}
+                    className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-paper px-6 py-3.5 text-sm font-semibold text-ink transition hover:bg-sun"
+                  >
+                    <Sparkles className="size-4" aria-hidden="true" />
+                    Simulasikan pembayaran berhasil
+                  </button>
+                </div>
+              ) : null}
+              {paymentEnabled ? (
+                <div className={demoMode ? 'border-t border-paper/15 pt-5' : ''}>
+                  <h2 className="font-display text-2xl">
+                    {demoMode ? 'Atau coba Midtrans sandbox' : 'Lanjutkan pembayaran'}
+                  </h2>
+                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
+                    {demoMode
+                      ? 'Untuk mencoba integrasi aslinya, kamu akan diarahkan ke halaman Midtrans. Pilih metode pembayaran lalu selesaikan simulasi di sana.'
+                      : 'Kamu akan diarahkan ke halaman Midtrans Snap sandbox. Setelah pembayaran berhasil, status pesanan diperbarui lewat webhook.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => payOrder.mutate(order.orderId)}
+                    disabled={payOrder.isPending}
+                    className={
+                      demoMode
+                        ? 'mt-5 inline-flex items-center justify-center gap-2 rounded-full border border-paper/25 px-6 py-3.5 text-sm font-semibold text-paper transition hover:bg-paper/10 disabled:cursor-not-allowed disabled:opacity-50'
+                        : 'inline-flex items-center justify-center gap-2 rounded-full bg-paper px-6 py-3.5 text-sm font-semibold text-ink transition hover:bg-sun disabled:cursor-not-allowed disabled:opacity-50'
+                    }
+                  >
+                    <CreditCard className="size-4" aria-hidden="true" />
+                    {payOrder.isPending ? 'Membuat transaksi…' : 'Bayar dengan Midtrans'}
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div>
@@ -162,8 +209,8 @@ export function OrderDetailPage() {
           <div>
             <h2 className="font-display text-2xl">Pembayaran berhasil</h2>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
-              Pesanan ini sudah ditandai PAID oleh webhook Midtrans. Terima kasih
-              sudah mencoba alur demonya.
+              Pesanan ini sudah ditandai PAID. Terima kasih sudah mencoba alur
+              demonya.
             </p>
           </div>
         ) : (
@@ -185,9 +232,48 @@ export function OrderDetailPage() {
 
       <p className="mt-5 text-xs leading-relaxed text-ink-soft">
         {paymentEnabled
-          ? 'Status pembayaran bisa butuh beberapa detik untuk masuk. Halaman ini menyegarkan otomatis selama status masih menunggu pembayaran.'
-          : 'Pembayaran sandbox belum diaktifkan, jadi status pesanan ini belum bisa diperbarui otomatis.'}
+          ? 'Kalau membayar lewat Midtrans, status bisa butuh beberapa detik untuk diperbarui. Halaman ini menyegarkan otomatis selama menunggu pembayaran. Kalau memakai simulasi, status langsung berubah.'
+          : demoMode
+            ? 'Mode demo aktif. Gunakan simulasi pembayaran untuk menyelesaikan pesanan ini tanpa Midtrans.'
+            : 'Pembayaran sandbox belum diaktifkan, jadi status pesanan ini belum bisa diperbarui otomatis.'}
       </p>
+
+      {simulateOpen ? (
+        <Modal title="Simulasikan pembayaran" onClose={() => setSimulateOpen(false)}>
+          <div className="space-y-5">
+            <p className="text-sm leading-relaxed text-ink-soft">
+              Pesanan #{order.orderId} akan ditandai sudah dibayar tanpa melalui
+              Midtrans.
+            </p>
+            <ul className="space-y-2 rounded-2xl border border-ink/10 bg-white/60 p-4 text-sm text-ink-soft">
+              <li>• Status pesanan akan berubah menjadi PAID.</li>
+              <li>• Tidak ada uang sungguhan yang diproses.</li>
+              <li>• Kamu bisa melihatnya lagi di halaman Pesanan.</li>
+            </ul>
+            <p className="text-xs leading-relaxed text-ink-soft">
+              Simulasi ini khusus untuk demo portofolio.
+            </p>
+            <div className="flex justify-end gap-3 border-t border-ink/10 pt-5">
+              <button
+                type="button"
+                onClick={() => setSimulateOpen(false)}
+                className="rounded-full border border-ink/15 bg-white px-5 py-3 text-sm font-semibold transition hover:border-moss/30"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleSimulate}
+                disabled={simulatePayment.isPending}
+                className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-semibold text-paper transition hover:bg-moss disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {simulatePayment.isPending ? <Spinner className="size-4" /> : null}
+                {simulatePayment.isPending ? 'Memproses…' : 'Ya, simulasikan'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   )
 }

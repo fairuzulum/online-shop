@@ -2,6 +2,7 @@ package com.onlineshop.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.onlineshop.exception.InvalidPaymentStateException;
 import com.onlineshop.exception.ResourceNotFoundException;
 import com.onlineshop.model.Order;
 import com.onlineshop.model.Payment;
@@ -18,8 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -37,8 +41,14 @@ public class PaymentServiceImpl implements PaymentService {
     @Value("${midtrans.snap-url}")
     private String snapUrl;
 
+    @Value("${app.public-origins:}")
+    private String publicOrigins;
+
+    @Value("${app.demo-payment-enabled:false}")
+    private boolean demoPaymentEnabled;
+
     @Override
-    public String createSnapTransaction(Long orderId, String userEmail) {
+    public String createSnapTransaction(Long orderId, String userEmail, String requestedOrigin) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
@@ -57,6 +67,12 @@ public class PaymentServiceImpl implements PaymentService {
         Map<String, Object> body = new HashMap<>();
         body.put("transaction_details", transactionDetails);
         body.put("customer_details", customerDetails);
+        String returnOrigin = resolveReturnOrigin(requestedOrigin);
+        if (returnOrigin != null) {
+            Map<String, Object> callbacks = new HashMap<>();
+            callbacks.put("finish", returnOrigin + "/orders/" + order.getId());
+            body.put("callbacks", callbacks);
+        }
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -80,6 +96,45 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     public boolean isPaymentConfigured() {
         return serverKey != null && !serverKey.isBlank();
+    }
+
+    @Override
+    public boolean isDemoPaymentEnabled() {
+        return demoPaymentEnabled;
+    }
+
+    @Override
+    @Transactional
+    public void simulatePayment(Long orderId, String userEmail) {
+        if (!demoPaymentEnabled) {
+            throw new InvalidPaymentStateException("Simulasi pembayaran tidak diaktifkan");
+        }
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if (!order.getUser().getEmail().equals(userEmail)) {
+            throw new ResourceNotFoundException("Order not found: " + orderId);
+        }
+        if (order.getStatus() == Order.OrderStatus.PAID) {
+            return;
+        }
+        if (order.getStatus() != Order.OrderStatus.PENDING) {
+            throw new InvalidPaymentStateException(
+                    "Hanya pesanan PENDING yang bisa disimulasikan, status saat ini: " + order.getStatus());
+        }
+
+        Payment payment = paymentRepository.findByOrderId(orderId)
+                .orElseGet(() -> Payment.builder()
+                        .order(order)
+                        .status(Payment.PaymentStatus.PENDING)
+                        .build());
+        payment.setStatus(Payment.PaymentStatus.SETTLEMENT);
+        payment.setPaidAt(LocalDateTime.now());
+        payment.setPaymentMethod("demo-simulation");
+        payment.setMidtransTransactionId("DEMO-" + orderId + "-" + System.currentTimeMillis());
+        paymentRepository.save(payment);
+
+        order.setStatus(Order.OrderStatus.PAID);
+        orderRepository.save(order);
     }
 
     @Override
@@ -157,5 +212,26 @@ public class PaymentServiceImpl implements PaymentService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate signature", e);
         }
+    }
+
+    private String resolveReturnOrigin(String requestedOrigin) {
+        if (publicOrigins == null || publicOrigins.isBlank()) {
+            return null;
+        }
+        List<String> allowed = Arrays.stream(publicOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .map(origin -> origin.replaceAll("/+$", ""))
+                .toList();
+        if (allowed.isEmpty()) {
+            return null;
+        }
+        if (requestedOrigin != null && !requestedOrigin.isBlank()) {
+            String normalized = requestedOrigin.trim().replaceAll("/+$", "");
+            if (allowed.contains(normalized)) {
+                return normalized;
+            }
+        }
+        return allowed.get(0);
     }
 }

@@ -60,7 +60,8 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - **Admin dashboard:** `/admin` — owner-only credentials; the default `admin123`
   below is for local development only.
 - **Demo customer:** `demo@loka.id` / `Demo1234!`
-- **Payment:** Midtrans Snap sandbox (redirect flow + signed webhook)
+- **Payment:** Midtrans Snap sandbox (redirect flow + signed webhook) and an
+  in-app simulated payment for portfolio reviewers
 
 ---
 
@@ -72,6 +73,7 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - 📦 **Order Processing** — Checkout from cart with automatic stock deduction
 - ⚡ **Optimistic Locking** — Prevents overselling on concurrent checkout
 - 💳 **Midtrans Snap Integration** — Redirect-based payment with webhook verification
+- 🎮 **Demo Payment Simulation** — One-click “simulate payment” flow for reviewers (toggle with `DEMO_PAYMENT_ENABLED`)
 - 🔒 **Signature Verification** — SHA-512 validation on every Midtrans notification
 - 🖥️ **React Storefront** — Catalog, search, category filter, product detail, cart, checkout, orders, and payment redirect
 - 🛠️ **Admin Dashboard** — Product and category CRUD from the browser
@@ -90,6 +92,10 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 **Product detail**
 
 ![Product detail](docs/screenshots/product.jpg)
+
+**Order page — demo payment simulation and Midtrans sandbox**
+
+![Order payment options](docs/screenshots/order-payment.jpg)
 
 **Admin dashboard**
 
@@ -261,6 +267,8 @@ npm run build
 | `JWT_SECRET` | Secret key for signing JWT (min 32 chars) | `openssl rand -base64 32` |
 | `MIDTRANS_SERVER_KEY` | Midtrans sandbox server key | `SB-Mid-server-xxx` |
 | `MIDTRANS_CLIENT_KEY` | Midtrans sandbox client key | `SB-Mid-client-xxx` |
+| `APP_PUBLIC_ORIGINS` | Comma-separated frontend origins allowed as Midtrans finish callbacks | `http://localhost:5173` |
+| `DEMO_PAYMENT_ENABLED` | Enables the `POST /api/payment/{orderId}/simulate` demo endpoint (never enable on a real store) | `false` |
 | `SPRING_DATASOURCE_URL` | PostgreSQL connection URL (auto-set by Docker) | `jdbc:postgresql://...` |
 | `SPRING_DATASOURCE_USERNAME` | PostgreSQL username | `postgres` |
 | `SPRING_DATASOURCE_PASSWORD` | PostgreSQL password | `postgres` |
@@ -293,6 +301,12 @@ nginx serves it with `nginx:alpine`. Nginx (`frontend/nginx.conf`) rewrites SPA
 routes to `index.html` and reverse-proxies `/api/` to the `app:8080` Compose
 service. Because the UI and API share one origin, no CORS configuration is
 needed.
+
+On a pending order, the order page offers two payment paths: a one-click
+“Simulasikan pembayaran berhasil” demo action (when `DEMO_PAYMENT_ENABLED=true`)
+and the real Midtrans sandbox redirect. The demo action marks the order paid
+through `POST /api/payment/{orderId}/simulate` so reviewers can finish the
+checkout flow without understanding Midtrans’s sandbox simulator.
 
 ```bash
 # build the multi-arch image (CI does this on push to master)
@@ -571,6 +585,12 @@ POST /api/payment/{orderId}/pay
 
 Returns a Midtrans Snap `redirect_url`. Open this URL in browser to complete payment using the Midtrans sandbox simulation page.
 
+An optional `returnOrigin` query parameter can be supplied by the storefront
+(for example `?returnOrigin=https://shop.example.com`). The backend validates it
+against `APP_PUBLIC_ORIGINS` and adds `callbacks.finish` pointing to
+`<origin>/orders/<orderId>` for Midtrans payment methods that support custom
+finish URLs.
+
 **Response:**
 ```json
 {
@@ -597,9 +617,21 @@ Every notification is verified using **SHA-512 signature** before processing to 
 GET /api/payment/config
 ```
 Public endpoint used by the storefront to check whether a Midtrans server key is
-configured. It returns `{ "enabled": true|false, "provider": "midtrans-sandbox" }`.
+configured. It returns `{ "enabled": true|false, "provider": "midtrans-sandbox", "demoMode": true|false }`.
 When `enabled` is false the order page explains that sandbox payment is not
-active instead of showing a failing “Pay” button.
+active instead of showing a failing “Pay” button. `demoMode` controls whether
+the in-app payment simulation is offered.
+
+#### Simulate Payment (Demo Only)
+```
+POST /api/payment/{orderId}/simulate
+```
+*(Requires authentication; only when `DEMO_PAYMENT_ENABLED=true`)*
+
+Marks a `PENDING` order as `PAID` and records a `SETTLEMENT` payment with method
+`demo-simulation`, without calling Midtrans. Intended for portfolio/demo
+deployments so non-technical reviewers can complete checkout. The order owner is
+checked; non-`PENDING` orders return `409 Conflict`.
 
 ---
 
@@ -616,6 +648,15 @@ Then set the notification URL in Midtrans Dashboard:
 ```
 https://your-ngrok-url.ngrok-free.app/api/payment/notification
 ```
+
+Also set the **Finish Redirect URL** in Midtrans Dashboard:
+**Settings → Snap Preferences → System Settings → Finish URL** (or **Settings →
+Snap Preference → System Settings** depending on the dashboard version). Use
+your storefront orders page, for example `https://shop.example.com/orders`.
+Midtrans’s default is `https://example.com`, which is why a payment can appear to
+jump to `example.com/?order_id=...` after success. Per-transaction
+`callbacks.finish` only applies to some payment methods; the dashboard Finish
+URL is the reliable fallback for every method.
 
 You can monitor incoming webhook requests at `http://localhost:4040` (ngrok dashboard).
 
@@ -639,6 +680,9 @@ Follow this sequence in Postman for complete flow testing:
 11. [Browser] Complete payment simulation on Midtrans Snap page
 12. GET    /api/orders/{id}             → Verify order status is now PAID
 ```
+
+> For portfolio demos, steps 10–11 can be replaced with
+> `POST /api/payment/{orderId}/simulate` when `DEMO_PAYMENT_ENABLED=true`.
 
 **Bonus — Test Optimistic Locking:**
 1. Create a product with `stock: 1`

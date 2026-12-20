@@ -32,7 +32,7 @@ const FEATURES = [
   {
     icon: CreditCard,
     title: 'Pembayaran sandbox',
-    description: 'Snap Midtrans sandbox plus webhook bertanda tangan SHA-512.',
+    description: 'Snap Midtrans sandbox, webhook SHA-512, plus simulasi pembayaran untuk demo.',
   },
   {
     icon: LayoutDashboard,
@@ -284,7 +284,9 @@ export function HomePage() {
               <p className="mt-4 text-sm leading-relaxed text-paper/75">
                 Akun demo bersifat publik dan hanya punya role customer. Daftar akun
                 sendiri juga bisa — password minimal 8 karakter dengan huruf besar,
-                huruf kecil, angka, dan simbol.
+                huruf kecil, angka, dan simbol. Setelah checkout, kamu bisa langsung
+                klik &ldquo;Simulasikan pembayaran berhasil&rdquo; tanpa perlu masuk
+                ke Midtrans.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
                 <code className="rounded-xl border border-paper/15 bg-paper/10 px-4 py-2 font-mono text-paper">

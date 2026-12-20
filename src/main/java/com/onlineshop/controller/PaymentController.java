@@ -17,9 +17,19 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping("/{orderId}/pay")
-    public ResponseEntity<ApiResponse<String>> pay(Authentication authentication, @PathVariable Long orderId) {
-        String redirectUrl = paymentService.createSnapTransaction(orderId, authentication.getName());
+    public ResponseEntity<ApiResponse<String>> pay(
+            Authentication authentication,
+            @PathVariable Long orderId,
+            @RequestParam(required = false) String returnOrigin
+    ) {
+        String redirectUrl = paymentService.createSnapTransaction(orderId, authentication.getName(), returnOrigin);
         return ResponseEntity.ok(ApiResponse.success("Snap transaction created", redirectUrl));
+    }
+
+    @PostMapping("/{orderId}/simulate")
+    public ResponseEntity<ApiResponse<String>> simulate(Authentication authentication, @PathVariable Long orderId) {
+        paymentService.simulatePayment(orderId, authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("Payment simulated", "Payment simulated"));
     }
 
     @PostMapping("/notification")
@@ -32,7 +42,8 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> config() {
         Map<String, Object> data = Map.<String, Object>of(
                 "enabled", paymentService.isPaymentConfigured(),
-                "provider", "midtrans-sandbox"
+                "provider", "midtrans-sandbox",
+                "demoMode", paymentService.isDemoPaymentEnabled()
         );
         return ResponseEntity.ok(ApiResponse.success("Payment config retrieved", data));
     }

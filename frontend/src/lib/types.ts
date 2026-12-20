@@ -72,4 +72,5 @@ export interface Order {
 export interface PaymentConfig {
   enabled: boolean
   provider: string
+  demoMode: boolean
 }
