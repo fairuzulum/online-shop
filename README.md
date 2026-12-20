@@ -27,6 +27,7 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 ## 📌 Table of Contents
 
 - [Features](#-features)
+- [Live Demo](#live-demo)
 - [Screenshots](#screenshots)
 - [Tech Stack](#-tech-stack)
 - [Architecture](#-architecture)
@@ -50,6 +51,16 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - [Default Credentials](#-default-credentials)
 - [Database ERD](#-database-erd)
 - [Project Structure](#-project-structure)
+
+---
+
+## Live Demo
+
+- **Storefront:** https://shop.fairuzulum.my.id (mirror: https://shop.fairuzulum.dev)
+- **Admin dashboard:** `/admin` — owner-only credentials; the default `admin123`
+  below is for local development only.
+- **Demo customer:** `demo@loka.id` / `Demo1234!`
+- **Payment:** Midtrans Snap sandbox (redirect flow + signed webhook)
 
 ---
 
