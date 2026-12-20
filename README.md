@@ -560,6 +560,15 @@ Every notification is verified using **SHA-512 signature** before processing to 
 
 **Payment statuses:** `PENDING` → `SETTLEMENT` / `FAILED` / `EXPIRED`
 
+#### Payment Config
+```
+GET /api/payment/config
+```
+Public endpoint used by the storefront to check whether a Midtrans server key is
+configured. It returns `{ "enabled": true|false, "provider": "midtrans-sandbox" }`.
+When `enabled` is false the order page explains that sandbox payment is not
+active instead of showing a failing “Pay” button.
+
 ---
 
 #### Webhook Setup (Local Development)

@@ -1,14 +1,16 @@
 import { ArrowLeft, CreditCard, RefreshCw, ShoppingBag } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { LoadingPanel } from '../components/StateViews'
-import { useOrder, usePayOrder } from '../hooks/useShop'
+import { useOrder, usePayOrder, usePaymentConfig } from '../hooks/useShop'
 import { getErrorMessage } from '../lib/errors'
 import { ORDER_STATUS, formatDate, formatRupiah } from '../lib/format'
 
 export function OrderDetailPage() {
   const params = useParams<{ id: string }>()
   const id = Number(params.id)
-  const orderQuery = useOrder(id)
+  const paymentConfigQuery = usePaymentConfig()
+  const paymentEnabled = paymentConfigQuery.data?.enabled === true
+  const orderQuery = useOrder(id, paymentEnabled)
   const payOrder = usePayOrder()
 
   if (orderQuery.isPending) {
@@ -112,24 +114,50 @@ export function OrderDetailPage() {
 
       <div className="mt-8 rounded-3xl border border-ink/10 bg-moss-dark p-6 text-paper sm:p-8">
         {canPay ? (
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-lg">
-              <h2 className="font-display text-2xl">Lanjutkan pembayaran</h2>
-              <p className="mt-2 text-sm leading-relaxed text-paper/70">
-                Kamu akan diarahkan ke halaman Midtrans Snap sandbox. Setelah
-                pembayaran berhasil, status pesanan diperbarui lewat webhook.
+          paymentConfigQuery.isPending ? (
+            <div>
+              <h2 className="font-display text-2xl">Mengecek pembayaran…</h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
+                Sebentar, kami mengecek apakah pembayaran sandbox sudah siap.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => payOrder.mutate(order.orderId)}
-              disabled={payOrder.isPending}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-paper px-6 py-3.5 text-sm font-semibold text-ink transition hover:bg-sun disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <CreditCard className="size-4" aria-hidden="true" />
-              {payOrder.isPending ? 'Membuat transaksi…' : 'Bayar dengan Midtrans'}
-            </button>
-          </div>
+          ) : paymentConfigQuery.isError ? (
+            <div>
+              <h2 className="font-display text-2xl">Pembayaran belum tersedia</h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
+                Konfigurasi pembayaran tidak bisa dimuat saat ini. Pesanan tetap
+                tersimpan dan bisa dibayar nanti.
+              </p>
+            </div>
+          ) : paymentEnabled ? (
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-lg">
+                <h2 className="font-display text-2xl">Lanjutkan pembayaran</h2>
+                <p className="mt-2 text-sm leading-relaxed text-paper/70">
+                  Kamu akan diarahkan ke halaman Midtrans Snap sandbox. Setelah
+                  pembayaran berhasil, status pesanan diperbarui lewat webhook.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => payOrder.mutate(order.orderId)}
+                disabled={payOrder.isPending}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-paper px-6 py-3.5 text-sm font-semibold text-ink transition hover:bg-sun disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <CreditCard className="size-4" aria-hidden="true" />
+                {payOrder.isPending ? 'Membuat transaksi…' : 'Bayar dengan Midtrans'}
+              </button>
+            </div>
+          ) : (
+            <div>
+              <h2 className="font-display text-2xl">Pembayaran belum diaktifkan</h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/70">
+                Pemilik toko belum memasang key Midtrans sandbox. Alur katalog,
+                keranjang, dan checkout tetap bisa dicoba; pesanan ini menunggu
+                pembayaran.
+              </p>
+            </div>
+          )
         ) : order.status === 'PAID' ? (
           <div>
             <h2 className="font-display text-2xl">Pembayaran berhasil</h2>
@@ -156,8 +184,9 @@ export function OrderDetailPage() {
       </div>
 
       <p className="mt-5 text-xs leading-relaxed text-ink-soft">
-        Status pembayaran bisa butuh beberapa detik untuk masuk. Halaman ini
-        menyegarkan otomatis selama status masih menunggu pembayaran.
+        {paymentEnabled
+          ? 'Status pembayaran bisa butuh beberapa detik untuk masuk. Halaman ini menyegarkan otomatis selama status masih menunggu pembayaran.'
+          : 'Pembayaran sandbox belum diaktifkan, jadi status pesanan ini belum bisa diperbarui otomatis.'}
       </p>
     </div>
   )

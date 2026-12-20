@@ -68,3 +68,8 @@ export interface Order {
   items: OrderItem[]
   paymentUrl?: string | null
 }
+
+export interface PaymentConfig {
+  enabled: boolean
+  provider: string
+}

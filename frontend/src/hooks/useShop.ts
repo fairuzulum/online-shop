@@ -49,13 +49,21 @@ export function useOrders() {
   })
 }
 
-export function useOrder(id: number) {
+export function useOrder(id: number, pollWhenPending = false) {
   return useQuery({
     queryKey: queryKeys.order(id),
     queryFn: () => api.orders.get(id),
     enabled: Number.isFinite(id),
     refetchInterval: (query) =>
-      query.state.data?.status === 'PENDING' ? 5000 : false,
+      pollWhenPending && query.state.data?.status === 'PENDING' ? 5000 : false,
+  })
+}
+
+export function usePaymentConfig() {
+  return useQuery({
+    queryKey: ['paymentConfig'] as const,
+    queryFn: api.payment.config,
+    staleTime: 60_000,
   })
 }
 

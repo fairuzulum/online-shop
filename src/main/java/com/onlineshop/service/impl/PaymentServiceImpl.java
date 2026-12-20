@@ -78,6 +78,11 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    public boolean isPaymentConfigured() {
+        return serverKey != null && !serverKey.isBlank();
+    }
+
+    @Override
     @Transactional
     public void handleNotification(String payload) {
         try {

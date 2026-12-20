@@ -5,6 +5,7 @@ import type {
   Cart,
   Category,
   Order,
+  PaymentConfig,
   Product,
   ProductPayload,
 } from './types'
@@ -192,5 +193,7 @@ export const api = {
   payment: {
     pay: (orderId: number) =>
       request<string>(`/api/payment/${orderId}/pay`, { method: 'POST' }),
+    config: () =>
+      request<PaymentConfig>('/api/payment/config', {}, { auth: false }),
   },
 }
