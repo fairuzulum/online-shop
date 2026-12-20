@@ -1,6 +1,6 @@
-# 🛒 Online Shop REST API
+# 🛒 Online Shop REST API + React Storefront
 
-A production-ready RESTful API for an e-commerce platform built with **Spring Boot**, featuring JWT authentication, role-based access control, cart management, order processing, and **Midtrans** payment gateway integration.
+A production-ready RESTful API for an e-commerce platform built with **Spring Boot**, featuring JWT authentication, role-based access control, cart management, order processing, and **Midtrans** payment gateway integration. The repo also includes a React + TypeScript storefront and admin dashboard in [`frontend/`](frontend/).
 
 ## Quick start
 
@@ -14,6 +14,14 @@ docker-compose up --build
 
 The API is available at `http://localhost:8080`. For local setup and configuration details, see [Getting Started](#-getting-started).
 
+Run the frontend separately against that API:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+The Vite dev server is available at `http://localhost:5173` and proxies `/api` to `http://localhost:8080`.
+
 ---
 
 ## 📌 Table of Contents
@@ -25,7 +33,11 @@ The API is available at `http://localhost:8080`. For local setup and configurati
   - [Prerequisites](#prerequisites)
   - [Run with Docker](#run-with-docker-recommended)
   - [Run Locally](#run-locally)
+  - [Run the Frontend](#run-the-frontend)
 - [Environment Variables](#-environment-variables)
+- [Frontend (React + TypeScript)](#frontend-react--typescript)
+- [Production Docker Compose](#production-docker-compose)
+- [Demo Data](#demo-data)
 - [API Documentation](#-api-documentation)
   - [Auth](#-auth)
   - [Category](#-category)
@@ -49,6 +61,8 @@ The API is available at `http://localhost:8080`. For local setup and configurati
 - ⚡ **Optimistic Locking** — Prevents overselling on concurrent checkout
 - 💳 **Midtrans Snap Integration** — Redirect-based payment with webhook verification
 - 🔒 **Signature Verification** — SHA-512 validation on every Midtrans notification
+- 🖥️ **React Storefront** — Catalog, search, category filter, product detail, cart, checkout, orders, and payment redirect
+- 🛠️ **Admin Dashboard** — Product and category CRUD from the browser
 - 🐳 **Docker Ready** — One-command setup with Docker Compose
 - 🧹 **Clean Architecture** — Layered architecture with Uncle Bob principles (Service interface + ServiceImpl separation)
 - 📋 **Global Exception Handling** — Consistent error response format across all endpoints
@@ -69,6 +83,8 @@ The API is available at `http://localhost:8080`. For local setup and configurati
 | Build Tool | Maven |
 | Containerization | Docker + Docker Compose |
 | Utilities | Lombok, Bean Validation |
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query |
+| Frontend Container | Multi-stage Node build → nginx (SPA + `/api` reverse proxy) |
 
 ---
 
@@ -186,6 +202,26 @@ mvn spring-boot:run
 
 ---
 
+### Run the Frontend
+
+Requires Node.js 22+. While the backend is running on `http://localhost:8080`:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` to the backend; set
+`VITE_API_PROXY_TARGET` if your API runs elsewhere. Production assets are built
+with:
+
+```bash
+npm run build
+```
+
+---
+
 ## ⚙️ Environment Variables
 
 | Variable | Description | Example |
@@ -196,6 +232,102 @@ mvn spring-boot:run
 | `SPRING_DATASOURCE_URL` | PostgreSQL connection URL (auto-set by Docker) | `jdbc:postgresql://...` |
 | `SPRING_DATASOURCE_USERNAME` | PostgreSQL username | `postgres` |
 | `SPRING_DATASOURCE_PASSWORD` | PostgreSQL password | `postgres` |
+| `POSTGRES_DB` | Database name used by the production Compose stack | `online_shop_db` |
+| `POSTGRES_USER` | Database user used by the production Compose stack | `postgres` |
+| `POSTGRES_PASSWORD` | Database password (required by `docker-compose.prod.yml`) | `CHANGE_ME` |
+| `POSTGRES_DATA_DIR` | Host directory bind-mounted as PostgreSQL data | `./postgres-data` |
+| `APP_IMAGE` | Backend image tag used by the production Compose stack | `fairuzulum/online-shop:latest` |
+| `WEB_IMAGE` | Frontend image tag used by the production Compose stack | `fairuzulum/online-shop-web:latest` |
+
+---
+
+## Frontend (React + TypeScript)
+
+Source lives in [`frontend/`](frontend/). It uses React 19, TypeScript, Vite,
+Tailwind CSS v4, TanStack Query, React Router, and Lucide icons.
+
+Pages:
+- **Storefront** — hero + catalog with search and category filter, product
+  detail with stock-aware quantity picker, cart, login/register, order history,
+  order detail, and a Midtrans payment redirect.
+- **Admin dashboard** — product CRUD and category management, gated by the
+  `ADMIN` role.
+- **Auth** — JWT access token + refresh token handling in the browser; sessions
+  are restored from `localStorage`. A public demo account is advertised on the
+  login page (`demo@loka.id` / `Demo1234!`) and seeded by the demo script.
+
+The production image is a multi-stage build: Node builds the Vite bundle, then
+nginx serves it with `nginx:alpine`. Nginx (`frontend/nginx.conf`) rewrites SPA
+routes to `index.html` and reverse-proxies `/api/` to the `app:8080` Compose
+service. Because the UI and API share one origin, no CORS configuration is
+needed.
+
+```bash
+# build the multi-arch image (CI does this on push to master)
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t fairuzulum/online-shop-web:latest ./frontend --push
+```
+
+---
+
+## Production Docker Compose
+
+[`docker-compose.prod.yml`](docker-compose.prod.yml) runs three services —
+`db`, `app`, and `web` — with **no host ports published**. The frontend is
+reached through the external `npm_proxy` Docker network (for example, from
+Nginx Proxy Manager). The backend and frontend share that network, so the
+frontend nginx can proxy `/api/`.
+
+```bash
+cp .env.example .env
+# Fill JWT_SECRET, MIDTRANS_SERVER_KEY, MIDTRANS_CLIENT_KEY,
+# POSTGRES_PASSWORD, POSTGRES_DATA_DIR, APP_IMAGE, WEB_IMAGE
+
+sudo docker network inspect npm_proxy >/dev/null 2>&1 \
+  || sudo docker network create npm_proxy
+
+sudo docker compose -f docker-compose.prod.yml up -d --build
+```
+
+PostgreSQL data is persisted at `POSTGRES_DATA_DIR`; choose a path on the
+host's persistent storage. `POSTGRES_PASSWORD` must stay the same after the
+database has been initialized.
+
+Point your reverse proxy at `http://online-shop-web:80` (or the container IP).
+The same public hostname serves both the SPA and the API, including the Midtrans
+webhook:
+
+- Payment Notification URL: `https://<shop-host>/api/payment/notification`
+- Finish Redirect URL: `https://<shop-host>/orders`
+
+The GitHub Actions workflow builds and pushes both images for
+`linux/amd64` and `linux/arm64` on every push to `master`.
+
+---
+
+## Demo Data
+
+[`scripts/seed-demo.mjs`](scripts/seed-demo.mjs) creates four categories, twelve
+demo products (Unsplash images), and the public demo customer
+(`demo@loka.id` / `Demo1234!`). It is idempotent: existing categories and
+products are matched by name and skipped.
+
+```bash
+API_URL=http://localhost:8080 \
+ADMIN_EMAIL=admin@shop.com \
+ADMIN_PASSWORD='<current admin password>' \
+node scripts/seed-demo.mjs
+```
+
+On a Compose host, run it inside the project network:
+
+```bash
+sudo docker run --rm --network online-shop_internal \
+  -e API_URL=http://app:8080 \
+  -e ADMIN_PASSWORD='<current admin password>' \
+  -v "$PWD/scripts:/scripts:ro" \
+  node:22-alpine node /scripts/seed-demo.mjs
+```
 
 ---
 
@@ -484,6 +616,10 @@ Follow this sequence in Postman for complete flow testing:
 
 > Admin account is automatically seeded on first application startup.
 
+> ⚠️ Change this password before exposing the app publicly — `admin123` is
+> public in this repository. New registrations are always created with the
+> `CUSTOMER` role.
+
 ---
 
 ## 🗃 Database ERD
@@ -551,7 +687,16 @@ erDiagram
 ## 📁 Project Structure
 
 ```
-src/main/java/com/onlineshop/
+online-shop/
+├── frontend/                    # React + TypeScript storefront & admin dashboard
+│   ├── src/
+│   ├── Dockerfile               # Node build → nginx SPA + /api proxy
+│   └── nginx.conf
+├── scripts/
+│   └── seed-demo.mjs            # Idempotent demo catalog + demo customer
+├── docker-compose.yml           # Local dev (publishes API + DB ports)
+├── docker-compose.prod.yml      # db + app + web, no host ports
+└── src/main/java/com/onlineshop/
 ├── config/
 │   ├── DataSeeder.java         # Auto-seed admin account on startup
 │   ├── MidtransConfig.java     # RestTemplate bean
@@ -618,4 +763,3 @@ src/main/java/com/onlineshop/
 ```
 
 ---
-

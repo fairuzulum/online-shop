@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "DM Serif Display", ui-serif, Georgia, serif;
+
+  --color-paper: #f6f1e8;
+  --color-paper-dark: #ece4d6;
+  --color-ink: #12211a;
+  --color-ink-soft: #46564c;
+  --color-moss: #1f573f;
+  --color-moss-dark: #123c2b;
+  --color-sun: #e3ad55;
+  --color-clay: #c96f4a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-sun/40;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer utilities {
+  .hero-glow {
+    background:
+      radial-gradient(60% 80% at 80% 10%, rgb(227 173 85 / 0.28), transparent 70%),
+      radial-gradient(55% 70% at 10% 90%, rgb(31 87 63 / 0.16), transparent 70%);
+  }
+
+  .paper-grid {
+    background-image:
+      linear-gradient(rgb(18 33 26 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(18 33 26 / 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  animation: rise-in 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-in {
+  animation: toast-in 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .toast-in {
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -105,7 +105,11 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         return cartRepository.findByUserId(user.getId())
-                .orElseGet(() -> cartRepository.save(Cart.builder().user(user).build()));
+                .orElseGet(() -> {
+                    cartRepository.insertIfAbsent(user.getId());
+                    return cartRepository.findByUserId(user.getId())
+                            .orElseThrow(() -> new ResourceNotFoundException("Cart not found for user: " + userEmail));
+                });
     }
 
     private CartResponse toResponse(Cart cart) {
