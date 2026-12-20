@@ -30,6 +30,7 @@ services:
       MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
       APP_PUBLIC_ORIGINS: ${APP_PUBLIC_ORIGINS:-}
       DEMO_PAYMENT_ENABLED: ${DEMO_PAYMENT_ENABLED:-false}
+      DEMO_ADMIN_ENABLED: ${DEMO_ADMIN_ENABLED:-false}
     depends_on:
       db:
         condition: service_healthy

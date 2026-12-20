@@ -60,6 +60,7 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - **Admin dashboard:** `/admin` — owner-only credentials; the default `admin123`
   below is for local development only.
 - **Demo customer:** `demo@loka.id` / `Demo1234!`
+- **Demo admin:** `admin@loka.id` / `Admin1234!` (public; can edit the demo catalog)
 - **Payment:** Midtrans Snap sandbox (redirect flow + signed webhook) and an
   in-app simulated payment for portfolio reviewers
 
@@ -74,6 +75,7 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 - ⚡ **Optimistic Locking** — Prevents overselling on concurrent checkout
 - 💳 **Midtrans Snap Integration** — Redirect-based payment with webhook verification
 - 🎮 **Demo Payment Simulation** — One-click “simulate payment” flow for reviewers (toggle with `DEMO_PAYMENT_ENABLED`)
+- 👑 **Demo Admin Login** — Public admin account for trying the dashboard (toggle with `DEMO_ADMIN_ENABLED`; keep your real admin private)
 - 🔒 **Signature Verification** — SHA-512 validation on every Midtrans notification
 - 🖥️ **React Storefront** — Catalog, search, category filter, product detail, cart, checkout, orders, and payment redirect
 - 🛠️ **Admin Dashboard** — Product and category CRUD from the browser
@@ -92,6 +94,10 @@ The Vite dev server is available at `http://localhost:5173` and proxies `/api` t
 **Product detail**
 
 ![Product detail](docs/screenshots/product.jpg)
+
+**Login — public demo customer and admin accounts**
+
+![Login with demo accounts](docs/screenshots/login.jpg)
 
 **Order page — demo payment simulation and Midtrans sandbox**
 
@@ -269,6 +275,7 @@ npm run build
 | `MIDTRANS_CLIENT_KEY` | Midtrans sandbox client key | `SB-Mid-client-xxx` |
 | `APP_PUBLIC_ORIGINS` | Comma-separated frontend origins allowed as Midtrans finish callbacks | `http://localhost:5173` |
 | `DEMO_PAYMENT_ENABLED` | Enables the `POST /api/payment/{orderId}/simulate` demo endpoint (never enable on a real store) | `false` |
+| `DEMO_ADMIN_ENABLED` | Seeds a public demo admin account (`admin@loka.id` / `Admin1234!`); never enable on a real store | `false` |
 | `SPRING_DATASOURCE_URL` | PostgreSQL connection URL (auto-set by Docker) | `jdbc:postgresql://...` |
 | `SPRING_DATASOURCE_USERNAME` | PostgreSQL username | `postgres` |
 | `SPRING_DATASOURCE_PASSWORD` | PostgreSQL password | `postgres` |
@@ -307,6 +314,12 @@ On a pending order, the order page offers two payment paths: a one-click
 and the real Midtrans sandbox redirect. The demo action marks the order paid
 through `POST /api/payment/{orderId}/simulate` so reviewers can finish the
 checkout flow without understanding Midtrans’s sandbox simulator.
+
+The login page exposes two public demo accounts so reviewers can try both
+roles: a customer (`demo@loka.id`) and a separate admin
+(`admin@loka.id`). The main `admin@shop.com` account (seeded on first startup)
+stays private. The public admin can change the demo catalog, so keep
+`DEMO_ADMIN_ENABLED=false` outside portfolio/demo deployments.
 
 ```bash
 # build the multi-arch image (CI does this on push to master)
@@ -356,7 +369,9 @@ The GitHub Actions workflow builds and pushes both images for
 [`scripts/seed-demo.mjs`](scripts/seed-demo.mjs) creates four categories, twelve
 demo products (Unsplash images), and the public demo customer
 (`demo@loka.id` / `Demo1234!`). It is idempotent: existing categories and
-products are matched by name and skipped.
+products are matched by name and skipped. When `DEMO_ADMIN_ENABLED=true`, the
+backend additionally seeds a separate public admin (`admin@loka.id` /
+`Admin1234!`) for the dashboard demo.
 
 ```bash
 API_URL=http://localhost:8080 \
@@ -704,6 +719,10 @@ Follow this sequence in Postman for complete flow testing:
 > ⚠️ Change this password before exposing the app publicly — `admin123` is
 > public in this repository. New registrations are always created with the
 > `CUSTOMER` role.
+
+> With `DEMO_ADMIN_ENABLED=true`, a separate public admin
+> (`admin@loka.id` / `Admin1234!`) is seeded for the login page demo. The main
+> `admin@shop.com` account above should stay private.
 
 ---
 

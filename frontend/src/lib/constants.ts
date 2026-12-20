@@ -10,6 +10,11 @@ export const DEMO_ACCOUNT = {
   password: 'Demo1234!',
 }
 
+export const DEMO_ADMIN_ACCOUNT = {
+  email: 'admin@loka.id',
+  password: 'Admin1234!',
+}
+
 export const TECH_STACK = [
   'Spring Boot 3',
   'PostgreSQL 16',

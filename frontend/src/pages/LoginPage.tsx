@@ -5,7 +5,7 @@ import { AuthShell } from '../components/AuthShell'
 import { Spinner } from '../components/StateViews'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { DEMO_ACCOUNT } from '../lib/constants'
+import { DEMO_ACCOUNT, DEMO_ADMIN_ACCOUNT } from '../lib/constants'
 import { getErrorMessage } from '../lib/errors'
 
 function LoginFields({
@@ -94,6 +94,25 @@ export function LoginPage() {
     }
   }
 
+  const fillDemo = (account: { email: string; password: string }) => {
+    setEmail(account.email)
+    setPassword(account.password)
+    setError(null)
+  }
+
+  const demoAccounts = [
+    {
+      label: 'Customer',
+      description: 'Keranjang, checkout, dan riwayat pesanan.',
+      account: DEMO_ACCOUNT,
+    },
+    {
+      label: 'Admin',
+      description: 'Kelola produk dan kategori lewat dashboard admin.',
+      account: DEMO_ADMIN_ACCOUNT,
+    },
+  ]
+
   return (
     <AuthShell
       title="Selamat datang kembali"
@@ -139,26 +158,38 @@ export function LoginPage() {
           Akun demo publik
         </p>
         <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-          Coba alur belanja tanpa mendaftar. Akun ini hanya punya role customer.
+          Coba alur belanja atau dashboard admin tanpa mendaftar. Akun ini khusus
+          demo portofolio; perubahan pada admin demo akan mengubah katalog demo.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <code className="rounded-lg bg-ink/5 px-2.5 py-1.5 font-mono text-ink">
-            {DEMO_ACCOUNT.email}
-          </code>
-          <code className="rounded-lg bg-ink/5 px-2.5 py-1.5 font-mono text-ink">
-            {DEMO_ACCOUNT.password}
-          </code>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail(DEMO_ACCOUNT.email)
-              setPassword(DEMO_ACCOUNT.password)
-              setError(null)
-            }}
-            className="ml-auto rounded-full border border-moss/25 bg-white px-3 py-1.5 font-semibold text-moss transition hover:bg-moss hover:text-paper"
-          >
-            Isi otomatis
-          </button>
+        <div className="mt-4 space-y-3">
+          {demoAccounts.map(({ label, description, account }) => (
+            <div
+              key={label}
+              className="rounded-xl border border-ink/10 bg-white/50 p-3"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-ink">{label}</p>
+                <button
+                  type="button"
+                  onClick={() => fillDemo(account)}
+                  className="rounded-full border border-moss/25 bg-white px-3 py-1.5 text-[11px] font-semibold text-moss transition hover:bg-moss hover:text-paper"
+                >
+                  Isi otomatis
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <code className="rounded-lg bg-ink/5 px-2.5 py-1.5 font-mono text-ink">
+                  {account.email}
+                </code>
+                <code className="rounded-lg bg-ink/5 px-2.5 py-1.5 font-mono text-ink">
+                  {account.password}
+                </code>
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+                {description}
+              </p>
+            </div>
+          ))}
         </div>
       </div>
     </AuthShell>
